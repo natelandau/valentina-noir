@@ -7,6 +7,9 @@ from typing import Final
 PROJECT_ROOT_PATH: Final[Path] = Path(__file__).parents[2].absolute()
 MODULE_ROOT_PATH: Final[Path] = Path(__file__).parent.absolute()
 ENVAR_PREFIX: Final[str] = "VAPI_"
+BOOTSTRAP_ADMIN_API_KEY_MIN_LENGTH: Final[int] = 32
+USERNAME_MAX_LENGTH: Final[int] = 50
+EMAIL_MAX_LENGTH: Final[int] = 255
 MAX_NUM_DICE: Final[int] = 100  # maximum number of dice that can be rolled in a pool
 MAX_DICE_ROLL_TRAITS: Final[int] = 20
 MAX_DICE_ROLL_COMMENT_LENGTH: Final[int] = 2000

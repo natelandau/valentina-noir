@@ -7,8 +7,11 @@ from typing import Annotated, Literal, Self
 from pydantic import (
     BaseModel,
     BeforeValidator,
+    ConfigDict,
     Field,
     IPvAnyNetwork,
+    PrivateAttr,
+    SecretStr,
     computed_field,
     field_validator,
     model_validator,
@@ -18,15 +21,18 @@ from redis.asyncio import Redis
 
 from vapi.constants import (
     AUTH_HEADER_KEY,
+    BOOTSTRAP_ADMIN_API_KEY_MIN_LENGTH,
+    EMAIL_MAX_LENGTH,
     ENVAR_PREFIX,
     IDEMPOTENCY_KEY_HEADER,
     LOG_FIELDS_CATALOG,
     MODULE_ROOT_PATH,
     ON_BEHALF_OF_HEADER_KEY,
     REQUEST_ID_HEADER,
+    USERNAME_MAX_LENGTH,
     LogLevel,
 )
-from vapi.utils.strings import slugify
+from vapi.utils.strings import is_email_format, normalize_username, slugify
 
 
 def get_secret(filename: str) -> str:
@@ -357,10 +363,123 @@ class LoggingSettings(BaseModel):
     log_exceptions: Literal["always", "debug", "never"] = Field(default="always")
 
 
+class BootstrapAdminSettings(BaseModel):
+    """Operator-supplied first global admin, created on a cold start.
+
+    Lets an operator choose the admin's API key as a secret so the API never has to print one.
+    Leave every field unset to turn the bootstrap off.
+    """
+
+    # Validation errors otherwise echo the raw input, which holds the key.
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    username: str | None = Field(default=None)
+    email: str | None = Field(default=None)
+    api_key: SecretStr | None = Field(default=None)
+    api_key_file: Path | None = Field(default=None)
+    _resolved_api_key: str | None = PrivateAttr(default=None)
+
+    @field_validator("username", "email", "api_key", "api_key_file", mode="before")
+    @classmethod
+    def empty_string_to_none(cls, value: object) -> object:
+        """Treat a blank variable as unset, so a placeholder left empty keeps the bootstrap off."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @property
+    def is_enabled(self) -> bool:
+        """Report whether the operator configured a bootstrap admin."""
+        return any(
+            value is not None
+            for value in (self.username, self.email, self.api_key, self.api_key_file)
+        )
+
+    @model_validator(mode="after")
+    def validate_bootstrap_admin(self) -> Self:
+        """Reject an incomplete or unsafe bootstrap admin so a bad config fails at startup.
+
+        Messages name the environment variable and the rule, never the key value.
+        """
+        if not self.is_enabled:
+            return self
+
+        self._validate_identity()
+        key, key_name = self._load_key()
+        if len(key) < BOOTSTRAP_ADMIN_API_KEY_MIN_LENGTH:
+            msg = f"{key_name} must be at least {BOOTSTRAP_ADMIN_API_KEY_MIN_LENGTH} characters"
+            raise ValueError(msg)
+        # Printable ASCII without the space: 0x21 through 0x7E
+        if not (key.isascii() and key.isprintable() and " " not in key):
+            msg = f"{key_name} must be printable ASCII with no whitespace"
+            raise ValueError(msg)
+        # Kept private so the fields stay as supplied and the model re-validates cleanly
+        self._resolved_api_key = key
+        return self
+
+    def _validate_identity(self) -> None:
+        """Require a username and a well-formed email that fit the Developer columns.
+
+        The username is checked in its stored form, which the Developer model applies on save.
+        """
+        username_var = f"{ENVAR_PREFIX}BOOTSTRAP_ADMIN__USERNAME"
+        email_var = f"{ENVAR_PREFIX}BOOTSTRAP_ADMIN__EMAIL"
+        username = self.username or ""
+        email = self.email or ""
+
+        normalized_username = normalize_username(username)
+        if not normalized_username:
+            msg = f"{username_var} is required and must contain at least one letter or digit"
+            raise ValueError(msg)
+        if len(normalized_username) > USERNAME_MAX_LENGTH:
+            msg = f"{username_var} must be at most {USERNAME_MAX_LENGTH} characters"
+            raise ValueError(msg)
+        if len(email) > EMAIL_MAX_LENGTH:
+            msg = f"{email_var} must be at most {EMAIL_MAX_LENGTH} characters"
+            raise ValueError(msg)
+        if not is_email_format(email):
+            msg = f"{email_var} is required and must be a valid email address"
+            raise ValueError(msg)
+
+    def _load_key(self) -> tuple[str, str]:
+        """Return the key and the variable it came from, reading the file at most once."""
+        key_var = f"{ENVAR_PREFIX}BOOTSTRAP_ADMIN__API_KEY"
+        key_file_var = f"{key_var}_FILE"
+
+        if self.api_key is not None:
+            if self.api_key_file is not None:
+                msg = f"Set exactly one of {key_var} or {key_file_var}, not both"
+                raise ValueError(msg)
+            return self.api_key.get_secret_value(), key_var
+
+        if self.api_key_file is None:
+            msg = f"One of {key_var} or {key_file_var} is required when the bootstrap admin is set"
+            raise ValueError(msg)
+        try:
+            file_api_key = self.api_key_file.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError) as exc:
+            msg = f"{key_file_var} must name a readable UTF-8 file, got {str(self.api_key_file)!r}"
+            raise ValueError(msg) from exc
+        return file_api_key, key_file_var
+
+    def resolved_api_key(self) -> str:
+        """Return the bootstrap admin's API key so the caller can hash and store it.
+
+        Raises:
+            ValueError: If the bootstrap admin is not configured.
+        """
+        if self._resolved_api_key is not None:
+            return self._resolved_api_key
+        msg = "The bootstrap admin is not configured, so it has no API key"
+        raise ValueError(msg)
+
+
 class Settings(BaseSettings):
     """API application settings."""
 
+    # Nested validation errors echo the raw input, which holds the bootstrap admin key.
     model_config = SettingsConfigDict(
+        hide_input_in_errors=True,
         env_prefix=ENVAR_PREFIX,
         extra="ignore",
         case_sensitive=False,
@@ -388,6 +507,7 @@ class Settings(BaseSettings):
     saq: SAQSettings = SAQSettings()
     backup: BackupSettings = BackupSettings()
     retention: RetentionSettings = RetentionSettings()
+    bootstrap_admin: BootstrapAdminSettings = BootstrapAdminSettings()
 
     @computed_field
     @property

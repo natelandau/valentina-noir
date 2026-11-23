@@ -44,7 +44,6 @@ from vapi.db.sql_models.notes import Note
 from vapi.db.sql_models.quickroll import QuickRoll
 from vapi.db.sql_models.user import User
 from vapi.db.sql_models.validators import (
-    EMAIL_PATTERN,
     NUM_CHOICES_MAX,
     NUM_CHOICES_MIN,
     STARTING_POINTS_MAX,
@@ -125,6 +124,7 @@ from vapi.domain.controllers.user.dto import (
     UserPatch,
 )
 from vapi.lib.validation_messages import unwrap_optional
+from vapi.utils.strings import EMAIL_PATTERN_UNANCHORED
 
 STRUCT_MODELS: dict[type[msgspec.Struct], type[Model]] = {
     AdminDeveloperPatch: Developer,
@@ -222,7 +222,7 @@ def _skipped_bounds(struct: type[msgspec.Struct], field_name: str) -> dict[str, 
     return BOUND_EXEMPT.get((struct, field_name), {})
 
 
-EMAIL_STRUCT_PATTERN = rf"^\s*{EMAIL_PATTERN.removeprefix('^').removesuffix('$')}\s*$"
+EMAIL_STRUCT_PATTERN = rf"^\s*{EMAIL_PATTERN_UNANCHORED}\s*$"
 
 # Function validators msgspec can express, as the struct constraints that replace them.
 # The comparison checks these constraints, so their fields need no EXEMPT entry.

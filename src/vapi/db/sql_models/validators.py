@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import re
-
 from tortoise.exceptions import ValidationError
 
 from vapi.constants import CharacterClass, GameVersion
+from vapi.utils.strings import is_email_format
 
 NUM_CHOICES_MAX: int = 10
 NUM_CHOICES_MIN: int = 1
@@ -155,10 +154,6 @@ def validate_company_settings_num_choices(value: int) -> None:
     )
 
 
-EMAIL_PATTERN: str = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
-_EMAIL_RE = re.compile(EMAIL_PATTERN)
-
-
 def validate_email_format(value: str) -> None:
     """Validate that a string looks like an email address.
 
@@ -172,6 +167,6 @@ def validate_email_format(value: str) -> None:
     Raises:
         ValidationError: If the value does not match basic email format.
     """
-    if not _EMAIL_RE.match(value):
+    if not is_email_format(value):
         msg = f"Invalid email format: {value}"
         raise ValidationError(msg)

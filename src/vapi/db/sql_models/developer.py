@@ -6,9 +6,10 @@ from typing import TYPE_CHECKING, Any
 
 from tortoise import fields
 
-from vapi.constants import CompanyPermission
+from vapi.constants import EMAIL_MAX_LENGTH, USERNAME_MAX_LENGTH, CompanyPermission
 from vapi.db.sql_models.base import BaseModel
 from vapi.db.sql_models.validators import validate_email_format
+from vapi.utils.strings import normalize_username
 
 if TYPE_CHECKING:
     from vapi.db.sql_models.audit_log import AuditLog
@@ -18,8 +19,10 @@ if TYPE_CHECKING:
 class Developer(BaseModel):
     """An API developer with key-based authentication."""
 
-    username = fields.CharField(max_length=50, unique=True)
-    email = fields.CharField(max_length=255, unique=True, validators=[validate_email_format])
+    username = fields.CharField(max_length=USERNAME_MAX_LENGTH, unique=True)
+    email = fields.CharField(
+        max_length=EMAIL_MAX_LENGTH, unique=True, validators=[validate_email_format]
+    )
     is_global_admin = fields.BooleanField(default=False)
     api_key_fingerprint = fields.CharField(max_length=255, null=True, db_index=True)
     hashed_api_key = fields.CharField(max_length=255, null=True)
@@ -35,6 +38,18 @@ class Developer(BaseModel):
         """Tortoise ORM meta options."""
 
         table = "developer"
+
+    @staticmethod
+    def normalize_username(value: str) -> str:
+        """Return the form a username is stored in, so lookups match saved rows.
+
+        Args:
+            value: The username as supplied.
+
+        Returns:
+            str: The stored form of the username.
+        """
+        return normalize_username(value)
 
 
 class DeveloperCompanyPermission(BaseModel):

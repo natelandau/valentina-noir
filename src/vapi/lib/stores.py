@@ -30,6 +30,7 @@ __all__ = (
     "delete_authentication_cache_for_developer",
     "delete_response_cache_for_api_key",
     "delete_response_cache_for_company",
+    "evict_authentication_cache",
     "get_authentication_generation",
     "response_cache_key_builder",
     "split_caller_key",
@@ -161,7 +162,21 @@ async def delete_authentication_cache_for_developer(
     if not fingerprint:
         return
 
-    store = app.stores.get(settings.stores.authentication_cache_key)
+    await evict_authentication_cache(
+        store=app.stores.get(settings.stores.authentication_cache_key), fingerprint=fingerprint
+    )
+
+
+async def evict_authentication_cache(*, store: Store, fingerprint: str) -> None:
+    """Evict one API key fingerprint from an authentication cache store.
+
+    Use when no running app is available, such as the key-rotation CLI, so a replaced
+    key stops authenticating at once instead of when its cache entry expires.
+
+    Args:
+        store (Store): The authentication cache store.
+        fingerprint (str): The key fingerprint to evict.
+    """
     # Bump the generation before deleting so an in-flight cache miss that read the
     # developer row before this change sees the new generation and drops its write.
     await store.set(
