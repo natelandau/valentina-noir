@@ -30,14 +30,14 @@ if TYPE_CHECKING:
 
 
 @pre_save(Developer)
-async def slugify_developer_username(
+async def normalize_developer_username(
     sender: type[Developer],  # noqa: ARG001
     instance: Developer,
     using_db: BaseDBAsyncClient | None,  # noqa: ARG001
     update_fields: Iterable[str] | None,  # noqa: ARG001
 ) -> None:
-    """Slugify the developer's username before saving."""
-    instance.username = slugify(instance.username)
+    """Store the developer's username in its normalized form."""
+    instance.username = Developer.normalize_username(instance.username)
 
 
 @pre_save(User)

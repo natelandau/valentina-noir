@@ -8,10 +8,20 @@ import string
 import unicodedata
 
 __all__ = (
+    "EMAIL_PATTERN",
+    "EMAIL_PATTERN_UNANCHORED",
     "convert_int_to_emoji",
+    "is_email_format",
+    "normalize_username",
     "random_string",
     "slugify",
 )
+
+# One @ with non-empty local and domain parts, and at least one dot in the domain
+# Unanchored so callers can embed it in a larger pattern
+EMAIL_PATTERN_UNANCHORED: str = r"[^@\s]+@[^@\s]+\.[^@\s]+"
+EMAIL_PATTERN: str = rf"^{EMAIL_PATTERN_UNANCHORED}$"
+_EMAIL_RE = re.compile(EMAIL_PATTERN)
 
 _EMOJI_MAP: tuple[tuple[str, str], ...] = (
     (":zero:", "0️⃣"),
@@ -49,6 +59,36 @@ def slugify(value: str, *, separator: str | None = None, allow_unicode: bool = F
     if separator is not None:
         return re.sub(r"[-\s]+", "-", value).strip("-_").replace("-", separator)
     return re.sub(r"[-\s]+", "-", value).strip("-_")
+
+
+def normalize_username(value: str) -> str:
+    """Return the form a developer username is stored in.
+
+    Use before matching a supplied username against stored rows, so lookups and collision
+    checks compare the same value the database holds. Lives here rather than on the model so
+    settings can validate a username without loading the database models.
+
+    Args:
+        value: The username as supplied.
+
+    Returns:
+        str: The stored form of the username. Empty when the input has no letters or digits.
+    """
+    return slugify(value)
+
+
+def is_email_format(value: str) -> bool:
+    """Report whether a string looks like an email address.
+
+    Use wherever an email is accepted, so models, request types, and settings share one rule.
+
+    Args:
+        value: The string to check.
+
+    Returns:
+        bool: True when the value matches `EMAIL_PATTERN`.
+    """
+    return _EMAIL_RE.match(value) is not None
 
 
 def convert_int_to_emoji(*, num: int, as_shortcode: bool = False) -> str:

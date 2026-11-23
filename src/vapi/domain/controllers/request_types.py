@@ -5,6 +5,7 @@ from typing import Annotated
 import msgspec
 
 from vapi.constants import (
+    EMAIL_MAX_LENGTH,
     MAX_CHARACTER_AGE,
     MAX_LONG_TEXT_LENGTH,
     MAX_TRAIT_VALUE,
@@ -12,13 +13,13 @@ from vapi.constants import (
     MAX_VAMPIRE_GENERATION,
     MIN_VAMPIRE_GENERATION,
 )
-from vapi.db.sql_models.validators import EMAIL_PATTERN
+from vapi.utils.strings import EMAIL_PATTERN_UNANCHORED
 
 # The model strips whitespace before validate_email_format runs, so the outer \s* keeps
 # padded addresses valid.
-EMAIL_REQUEST_PATTERN = rf"^\s*{EMAIL_PATTERN.removeprefix('^').removesuffix('$')}\s*$"
+EMAIL_REQUEST_PATTERN = rf"^\s*{EMAIL_PATTERN_UNANCHORED}\s*$"
 
-Email = Annotated[str, msgspec.Meta(pattern=EMAIL_REQUEST_PATTERN, max_length=255)]
+Email = Annotated[str, msgspec.Meta(pattern=EMAIL_REQUEST_PATTERN, max_length=EMAIL_MAX_LENGTH)]
 Name3to50 = Annotated[str, msgspec.Meta(min_length=3, max_length=50)]
 # Fields the model stores as null when empty take NameMax50, not a minimum, so an empty
 # string still clears them.
