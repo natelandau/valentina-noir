@@ -1,8 +1,10 @@
 """Developer services."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import msgspec
+from tortoise.expressions import Q
 from tortoise.transactions import in_transaction
 
 from vapi.db.sql_models.developer import Developer
@@ -106,6 +108,72 @@ def validate_provider_audiences(value: object) -> None:
                 )
 
 
+@dataclass(frozen=True, slots=True)
+class _HashedApiKey:
+    """The stored forms of an API key: an argon2 hash and an HMAC-SHA256 lookup fingerprint."""
+
+    hashed_api_key: str
+    fingerprint: str
+
+
+async def _hash_api_key(api_key: str) -> _HashedApiKey:
+    """Derive the stored forms of a plaintext key so only they ever reach the database."""
+    return _HashedApiKey(
+        hashed_api_key=await _crypt_service.hash(api_key),
+        fingerprint=hmac_sha256_hex(data=api_key),
+    )
+
+
+async def _save_hashed_api_key(*, developer: Developer, hashed_key: _HashedApiKey) -> None:
+    """Write only the key columns, so a concurrent change to any other column is kept."""
+    developer.hashed_api_key = hashed_key.hashed_api_key
+    developer.api_key_fingerprint = hashed_key.fingerprint
+    developer.key_generated = time_now()
+    await developer.save(update_fields=["hashed_api_key", "api_key_fingerprint", "key_generated"])
+
+
+@dataclass(frozen=True, slots=True)
+class DeveloperIdentityCollision:
+    """An existing developer that already owns a username or email, and which of the two."""
+
+    developer: Developer
+    collision_fields: list[str]
+
+
+async def find_identity_collisions(
+    *, username: str, email: str
+) -> list[DeveloperIdentityCollision]:
+    """Find developers, archived or not, that already own a username or email.
+
+    Call before creating a developer so a taken identity is reported instead of failing on
+    the unique constraints, which archived rows still hold. The username is compared in
+    its stored form.
+
+    Args:
+        username: The username as supplied.
+        email: The email as supplied.
+
+    Returns:
+        list[DeveloperIdentityCollision]: One entry per colliding developer, empty when the
+            identity is free.
+    """
+    normalized_username = Developer.normalize_username(username)
+    # Saving strips whitespace, so compare the email in its stored form
+    email = email.strip()
+    colliding_developers = await Developer.filter(Q(username=normalized_username) | Q(email=email))
+    return [
+        DeveloperIdentityCollision(
+            developer=developer,
+            collision_fields=[
+                field
+                for field, value in (("username", normalized_username), ("email", email))
+                if getattr(developer, field) == value
+            ],
+        )
+        for developer in colliding_developers
+    ]
+
+
 class DeveloperService:
     """Developer service for API key management."""
 
@@ -148,18 +216,25 @@ class DeveloperService:
             fingerprint of the key it replaced.
         """
         api_key = generate_api_key()
-        hashed_api_key = await _crypt_service.hash(api_key)
+        hashed_key = await _hash_api_key(api_key)
 
         async with in_transaction():
             await self._lock_active_developer(developer, expected_fingerprint=expected_fingerprint)
             previous_fingerprint = developer.api_key_fingerprint
-            developer.hashed_api_key = hashed_api_key
-            developer.api_key_fingerprint = hmac_sha256_hex(data=api_key)
-            developer.key_generated = time_now()
-            await developer.save(
-                update_fields=["hashed_api_key", "api_key_fingerprint", "key_generated"]
-            )
+            await _save_hashed_api_key(developer=developer, hashed_key=hashed_key)
         return api_key, previous_fingerprint
+
+    async def store_api_key(self, developer: Developer, api_key: str) -> None:
+        """Hash and persist a key chosen outside the API, such as an operator-supplied secret.
+
+        Use for a developer the caller owns exclusively, such as one it just created in its
+        own transaction. Unlike ``rotate_api_key``, it neither locks nor reloads the row.
+
+        Args:
+            developer: The Developer instance to update.
+            api_key: The plaintext API key to store. Only its hash and fingerprint are saved.
+        """
+        await _save_hashed_api_key(developer=developer, hashed_key=await _hash_api_key(api_key))
 
     async def update(
         self,

@@ -11,6 +11,8 @@ if TYPE_CHECKING:
 
 from tortoise import Tortoise
 
+from vapi.config import settings
+from vapi.lib.bootstrap_admin import bootstrap_global_admin
 from vapi.lib.database import tortoise_config
 from vapi.lib.reference_data import warn_if_reference_data_stale
 
@@ -27,8 +29,9 @@ async def tortoise_lifespan(_app: object) -> AsyncGenerator[None]:
     """
     await Tortoise.init(config=tortoise_config(), _enable_global_fallback=True)
     logger.info("PostgreSQL database initialized", extra={"component": "database"})
-    await warn_if_reference_data_stale()
     try:
+        await warn_if_reference_data_stale()
+        await bootstrap_global_admin(settings.bootstrap_admin)
         yield
     finally:
         await Tortoise.close_connections()
