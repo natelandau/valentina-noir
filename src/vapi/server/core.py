@@ -9,7 +9,7 @@ from redis.asyncio import Redis
 
 from vapi.config import settings
 
-from .stores import RedisStore
+from .stores import RedisStore, store_namespace
 
 if TYPE_CHECKING:
     from litestar.config.app import AppConfig
@@ -167,7 +167,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
 
     def redis_store_factory(self, name: str) -> RedisStore:
         """Redis store factory."""
-        return RedisStore(self.redis, namespace=f"{settings.slug}:{name}")
+        return RedisStore(self.redis, namespace=store_namespace(name))
 
     async def _close_redis(self) -> None:
         """Close Redis connection, logging a warning on failure."""

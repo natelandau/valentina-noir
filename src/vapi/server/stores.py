@@ -24,13 +24,28 @@ if TYPE_CHECKING:
 logger = logging.getLogger("vapi")
 
 
-__all__ = ("RedisStore",)
+__all__ = ("RedisStore", "store_namespace")
 
 # Company routes take any spelling ``UUID()`` parses, so match the whole segment and canonicalize it
 _COMPANY_PATH = re.compile(r"/companies/([^/?]+)")
 # The company list key is the method and path, then a query string after "?" if any,
 # so the list is the company path not followed by a slash
 _COMPANY_LIST_PATH = re.compile(rf"GET{re.escape(Companies.LIST)}(?!/)")
+
+
+def store_namespace(name: str) -> str:
+    """Return the Redis key namespace of a named store.
+
+    Use wherever a store is built outside the app's registry so it reads and writes
+    the same keys as the running app.
+
+    Args:
+        name (str): The store name, such as the authentication cache key setting.
+
+    Returns:
+        str: The namespace, prefixed with the app slug.
+    """
+    return f"{settings.slug}:{name}"
 
 
 class RedisStore(LitestarRedisStore):
@@ -86,7 +101,7 @@ class RedisStore(LitestarRedisStore):
             expires_in (int | timedelta | None): Time in seconds before the key is considered expired.
         """
         await super().set(key, value, expires_in)
-        if self.namespace != f"{settings.slug}:{settings.stores.response_cache_key}":
+        if self.namespace != store_namespace(settings.stores.response_cache_key):
             return
 
         ttl = expires_in if expires_in is not None else settings.stores.ttl
