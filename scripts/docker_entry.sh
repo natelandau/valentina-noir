@@ -45,14 +45,16 @@ elif [[ "${VAPI_DOCKER_SEED:-}" == "true" ]]; then
     gosu appuser app seed
 fi
 
-# Optional: create developer user
-if [[ "${VAPI_APIUSER_USERNAME:-}" && "${VAPI_APIUSER_EMAIL:-}" ]]; then
-    printf "Creating Developer\n"
-    arguments=("--username" "${VAPI_APIUSER_USERNAME}" "--email" "${VAPI_APIUSER_EMAIL}")
-    if [[ "${VAPI_APIUSER_IS_GLOBAL_ADMIN:-}" == "true" ]]; then
-        arguments+=("--global-admin")
+# These variables create no account. Warn so a deployment that still sets them notices.
+ignored_variables=()
+for ignored_variable in VAPI_APIUSER_USERNAME VAPI_APIUSER_EMAIL VAPI_APIUSER_IS_GLOBAL_ADMIN; do
+    if [[ -n "${!ignored_variable:-}" ]]; then
+        ignored_variables+=("${ignored_variable}")
     fi
-    gosu appuser app developer create "${arguments[@]}"
+done
+if ((${#ignored_variables[@]} > 0)); then
+    printf -v ignored_list "%s, " "${ignored_variables[@]}"
+    printf "WARNING: These variables are ignored: %s. Set VAPI_BOOTSTRAP_ADMIN__USERNAME, VAPI_BOOTSTRAP_ADMIN__EMAIL, and VAPI_BOOTSTRAP_ADMIN__API_KEY or VAPI_BOOTSTRAP_ADMIN__API_KEY_FILE to create the first global admin.\n" "${ignored_list%, }" >&2
 fi
 
 # Drop privileges and start the server

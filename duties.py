@@ -190,6 +190,14 @@ def fix(ctx: Context) -> None:
 
 
 @duty()
+def generate_api_key(ctx: Context) -> None:  # noqa: ARG001
+    """Generate an API key for `VAPI_BOOTSTRAP_ADMIN__API_KEY`."""
+    from vapi.utils.authentication import generate_api_key as new_api_key
+
+    console.print(new_api_key(), soft_wrap=True, highlight=False)
+
+
+@duty()
 def update_dockerfile(ctx: Context) -> None:
     """Pin the Dockerfile's uv image to the locally installed uv version."""
     dockerfile = PROJECT_ROOT / "Dockerfile"

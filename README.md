@@ -30,6 +30,8 @@ A version tag deploys production:
 2. The `Create Release` workflow (`.github/workflows/create-release.yml`) runs the tests, creates the GitHub release, and publishes the image to GHCR. Then it moves the `production` branch to the tagged commit. It never moves `production` to an older version.
 3. Railway builds the commit and runs `app migrate`. If the pre-deploy command or the healthcheck fails, the deploy stops and the running container continues to serve.
 
+For a new deployment with an empty database, read [Creating the first global admin](#creating-the-first-global-admin) before the first start.
+
 To deploy an earlier version, run the `Rollback Production` workflow (`.github/workflows/rollback.yml`) with an existing `vX.Y.Z` tag. It moves `production` to that tag and skips the tests, the release, and the image. A rollback does not reverse database migrations.
 
 ## Running with Docker
@@ -40,16 +42,13 @@ The Docker image is available at `ghcr.io/natelandau/valentina-noir`. Each relea
 
 The container entrypoint reads these variables. They are also in `.env.example`. The local development stacks do not use them.
 
-| Variable                       | Default | Description                                                                                                                                                                           |
-| ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUID`                         | `1000`  | UID for the application user inside the container                                                                                                                                     |
-| `PGID`                         | `1000`  | GID for the application user inside the container                                                                                                                                     |
-| `VAPI_DOCKER_MIGRATE`          | `false` | Set to `true` to run database migrations and seed reference data on startup                                                                                                           |
-| `VAPI_DOCKER_SEED`             | `false` | Set to `true` to seed reference data on startup without migrating. Has no effect when `VAPI_DOCKER_MIGRATE` is `true`, which already seeds                                       |
-| `VAPI_APIUSER_USERNAME`        |         | Username for a developer account created on startup                                                                                                                                   |
-| `VAPI_APIUSER_EMAIL`           |         | Email for the developer account                                                                                                                                                       |
-| `VAPI_APIUSER_IS_GLOBAL_ADMIN` | `false` | Set to `true` to grant global admin to the startup developer                                                                                                                          |
-| `VAPI_DOCKER_RESTORE`          | `false` | Set to `true` to restore the database from the most recent S3 backup on startup. Don't forget to set `VAPI_DOCKER_MIGRATE=true` to bring the schema up to date with the current code. |
+| Variable              | Default | Description                                                                                                                                                                           |
+| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUID`                | `1000`  | UID for the application user inside the container                                                                                                                                     |
+| `PGID`                | `1000`  | GID for the application user inside the container                                                                                                                                     |
+| `VAPI_DOCKER_MIGRATE` | `false` | Set to `true` to run database migrations and seed reference data on startup                                                                                                           |
+| `VAPI_DOCKER_SEED`    | `false` | Set to `true` to seed reference data on startup without migrating. Has no effect when `VAPI_DOCKER_MIGRATE` is `true`, which already seeds                                            |
+| `VAPI_DOCKER_RESTORE` | `false` | Set to `true` to restore the database from the most recent S3 backup on startup. Don't forget to set `VAPI_DOCKER_MIGRATE=true` to bring the schema up to date with the current code. |
 
 `app migrate` applies pending migrations and then seeds the reference data. Some migrations add reference-data columns that only the seed fills in, so the two always run together. The seed is idempotent and runs in one transaction, so a failed seed leaves the reference data unchanged and `app migrate` exits with an error. `app seed` still exists to re-seed without migrating.
 
@@ -96,6 +95,38 @@ To change them, define numbered `VAPI_RATE_LIMIT__POLICIES__<n>__*` blocks as sh
 Images are served through CloudFront with a one-year `immutable` cache header. To remove a deleted asset from the CDN, set `VAPI_AWS__CLOUDFRONT_DISTRIBUTION_ID` to the distribution's ID. The API then sends a CloudFront invalidation for each deleted asset. The daily purge of archived assets, which deletes assets archived longer than `VAPI_RETENTION__ARCHIVED_DAYS` (default 30), batches its paths into as few invalidations as it can, up to 3,000 paths each.
 
 The IAM user behind `VAPI_AWS__ACCESS_KEY_ID` needs `cloudfront:CreateInvalidation` on `arn:aws:cloudfront::<account-id>:distribution/<distribution-id>`. If the setting is empty, the API skips invalidation and deleted files stay in edge caches until the cache lifetime ends. A failed invalidation is logged and does not fail the delete.
+
+## Creating the first global admin
+
+On a database with no active global admin, the API creates one at startup from a key that you supply. The API never prints the key.
+
+1. Generate a key with `uv run duty generate_api_key`. On a machine without a checkout, run `openssl rand -hex 32`.
+2. Store the key in your password manager or secret store.
+3. Set `VAPI_BOOTSTRAP_ADMIN__USERNAME`, `VAPI_BOOTSTRAP_ADMIN__EMAIL`, and `VAPI_BOOTSTRAP_ADMIN__API_KEY`. For Docker or Kubernetes secrets, set `VAPI_BOOTSTRAP_ADMIN__API_KEY_FILE` to the path of the secret instead.
+4. Start the API. The log shows one line with the ID, username, and email of the new admin.
+5. Send a request with the key to a global admin endpoint to confirm that the key works, for example `curl -H "X-API-KEY: API_KEY" https://HOST/api/v1/admin/developers`.
+6. Delete the `VAPI_BOOTSTRAP_ADMIN__*` variables.
+
+The API reads these settings at startup in every environment, not only in the Docker image. They are also in `.env.example`.
+
+| Variable                             | Description                                                                                                                                        |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VAPI_BOOTSTRAP_ADMIN__USERNAME`     | Username of the first global admin                                                                                                                 |
+| `VAPI_BOOTSTRAP_ADMIN__EMAIL`        | Email of the first global admin                                                                                                                    |
+| `VAPI_BOOTSTRAP_ADMIN__API_KEY`      | API key of the first global admin, at least 32 printable characters with no whitespace. Set this or `VAPI_BOOTSTRAP_ADMIN__API_KEY_FILE`, not both |
+| `VAPI_BOOTSTRAP_ADMIN__API_KEY_FILE` | Path to a file that holds the API key, for example a Docker or Kubernetes secret                                                                   |
+
+When an active global admin exists, the `VAPI_BOOTSTRAP_ADMIN__*` settings have no effect and the API logs a warning. If the username or email already belongs to a developer, the API logs an error and creates no admin, so check the startup log when the line from step 4 is missing.
+
+### Recovering a lost admin key
+
+To replace a key that you lost, run `app developer new-key` inside the running container. The new key prints in your terminal, and the old key stops working at once.
+
+```bash
+docker exec -it <container> app developer new-key --username USERNAME
+```
+
+On Railway, open a shell in the `valentina-noir` service with `railway ssh`, then run `app developer new-key --username USERNAME`. Do not use `railway run`, because it runs on your computer and cannot reach the private database.
 
 ## Database Backups
 
