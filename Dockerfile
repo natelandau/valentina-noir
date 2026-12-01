@@ -1,7 +1,7 @@
 # ============================================================
 # Stage 1: Builder - install dependencies and compile
 # ============================================================
-FROM ghcr.io/astral-sh/uv:0.13.9-python3.13-trixie-slim@sha256:803d2b80b6913e562837d69f037f39bfea80f51ef3f0dd0d8fdffbd95688fd6d AS builder
+FROM ghcr.io/astral-sh/uv:0.13.11-python3.13-trixie-slim@sha256:0d5be3897ce6466cace2b84cc82f594118b06b781a31d562473d5be92b805715 AS builder
 
 # Build-time system deps for native extensions (numpy, argon2)
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -30,7 +30,7 @@ RUN uv sync --locked --group dev --no-cache
 # ============================================================
 # Stage 3: Base - runtime OS layers shared by dev and runtime
 # ============================================================
-FROM python:3.13-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS base
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
 
 # Runtime-only system deps
 # Install PGDG apt repo to get postgresql-client-18 (Debian trixie ships v17,
