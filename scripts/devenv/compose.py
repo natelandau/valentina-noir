@@ -10,7 +10,7 @@ from scripts.devenv.ports import StackPorts
 GENERATED_ENV_KEYS = ("VAPI_AUTHENTICATION_ENCRYPTION_KEY", "VAPI_RATE_LIMIT__ENCRYPTION_KEY")
 # Mirror the postgres service in compose.yml
 POSTGRES_USER = "valentina"
-POSTGRES_PASSWORD = "valentina"  # noqa: S105
+POSTGRES_PASSWORD = "valentina"  # noqa: S105  # betterleaks:allow
 POSTGRES_DB = "valentina-noir"
 # Every published port binds 127.0.0.1; containers reach the host through host.docker.internal
 HOST_URL = "http://127.0.0.1"

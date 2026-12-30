@@ -5,7 +5,7 @@
 
 x-postgres-env: &postgres-env
   POSTGRES_USER: valentina
-  POSTGRES_PASSWORD: valentina
+  POSTGRES_PASSWORD: valentina # betterleaks:allow
   POSTGRES_DB: valentina-noir
 
 x-postgres-healthcheck: &postgres-healthcheck
@@ -31,7 +31,7 @@ services:
       VAPI_DEV_DEBUGPY: "${VAPI_DEV_DEBUGPY:-0}"
       VAPI_POSTGRES__HOST: postgres
       VAPI_POSTGRES__PORT: "5432"
-      VAPI_POSTGRES__PASSWORD: valentina
+      VAPI_POSTGRES__PASSWORD: valentina # betterleaks:allow
       VAPI_REDIS__URL: "redis://redis:6379/0"
       VAPI_AWS__ENDPOINT_URL: "http://s3:9000"
       VAPI_AWS__ACCESS_KEY_ID: vapi

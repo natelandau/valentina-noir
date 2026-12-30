@@ -13,13 +13,13 @@ class TestSAQCredentialValidation:
     @pytest.mark.parametrize(
         "kwargs",
         [
-            {"admin_password": "secret"},
+            {"admin_password": "secret"},  # betterleaks:allow
             {"admin_username": "admin"},
             {},
             {"admin_username": "admin", "admin_password": ""},
             {"admin_username": "admin", "admin_password": "   "},
-            {"admin_username": "", "admin_password": "secret"},
-            {"admin_username": " \t", "admin_password": "secret"},
+            {"admin_username": "", "admin_password": "secret"},  # betterleaks:allow
+            {"admin_username": " \t", "admin_password": "secret"},  # betterleaks:allow
         ],
         ids=[
             "missing-username",
@@ -46,7 +46,7 @@ class TestSAQCredentialValidation:
         settings = SAQSettings(
             web_enabled=True,
             admin_username="admin",
-            admin_password="secret",  # noqa: S106
+            admin_password="secret",  # noqa: S106  # betterleaks:allow
         )
 
         # Then settings are created successfully

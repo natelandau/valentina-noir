@@ -136,7 +136,10 @@ def test_render_markdown_has_shell_commands() -> None:
     text = render_markdown(data, ports=PORTS, project="vapi-main", generated_at=NOW)
 
     # Then
-    assert "psql postgresql://valentina:valentina@127.0.0.1:24101/valentina-noir" in text
+    psql_command = (
+        "psql postgresql://valentina:valentina@127.0.0.1:24101/valentina-noir"  # betterleaks:allow
+    )
+    assert psql_command in text
     assert "redis-cli -h 127.0.0.1 -p 24102" in text
     assert "uv run duty psql" in text
     assert "uv run duty redis-cli" in text

@@ -402,7 +402,7 @@ class TestAddAuditLogRedaction:
     async def test_redacts_sensitive_keys_regardless_of_case(self, mocker, create) -> None:
         """Verify a sensitive key is redacted when the client sends it in another case."""
         # Given a body with a capitalized credential key
-        body = json.dumps({"Password": "hunter2"}).encode()
+        body = json.dumps({"Password": "hunter2"}).encode()  # betterleaks:allow
 
         # When the audit entry is written
         await post_data_update.add_audit_log(_audit_request(mocker, body))
