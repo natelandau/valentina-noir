@@ -106,8 +106,8 @@ class DictionaryService:
             or existing_term.source_type != source_type
             or existing_term.source_id != source_id
         ):
-            existing_term.definition = normalized_definition  # ty:ignore[invalid-assignment]
-            existing_term.link = normalized_link  # ty:ignore[invalid-assignment]
+            existing_term.definition = normalized_definition
+            existing_term.link = normalized_link
             existing_term.source_type = source_type
             existing_term.source_id = source_id
             await existing_term.save()
@@ -189,7 +189,7 @@ class DictionaryService:
             is_archived=False, custom_for_character_id__isnull=True, description__isnull=False
         )
         for trait in traits:
-            definition = _append_system(trait.description, trait.system)
+            definition = _append_system(trait.description or "", trait.system)
 
             await self._upsert_term(
                 trait.name,

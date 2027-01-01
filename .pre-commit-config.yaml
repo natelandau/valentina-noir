@@ -5,7 +5,7 @@ default_stages: [pre-commit, manual]
 fail_fast: true
 repos:
   - repo: "https://github.com/commitizen-tools/commitizen"
-    rev: v4.19.3
+    rev: v4.21.3
     hooks:
       - id: commitizen
 
@@ -63,7 +63,7 @@ repos:
         entry: yamllint --strict --config-file .yamllint.yml
 
   - repo: "https://github.com/adhtruong/mirrors-typos"
-    rev: v1.52.2
+    rev: v1.54.0
     hooks:
       # Commit messages only; files are checked by the local `duty typos` hook
       - id: typos
@@ -76,7 +76,7 @@ repos:
       - id: betterleaks
 
   - repo: "https://github.com/python-jsonschema/check-jsonschema"
-    rev: "0.39.0"
+    rev: "0.40.0"
     hooks:
       - id: check-github-workflows
         args: ["--verbose"]
@@ -88,7 +88,7 @@ repos:
         stages: [commit-msg]
 
   - repo: "https://github.com/tsvikas/sync-with-uv"
-    rev: v0.6.0
+    rev: v0.7.0
     hooks:
       - id: sync-with-uv
 

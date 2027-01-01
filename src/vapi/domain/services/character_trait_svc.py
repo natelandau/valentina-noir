@@ -562,7 +562,7 @@ class CharacterTraitService:
         if character.character_class != CharacterClass.WEREWOLF:
             return
 
-        renown_values: list[int] = await CharacterTrait.filter(  # ty:ignore[invalid-assignment]
+        renown_values: list[int] = await CharacterTrait.filter(
             character_id=character.id,
             trait__name__in=list(RENOWN_COMPONENTS),
         ).values_list("value", flat=True)
@@ -2090,7 +2090,7 @@ class CharacterTraitService:
         )
         if exclude_id is not None:
             query = query.exclude(id=exclude_id)
-        return await query.values_list("name", flat=True)  # ty:ignore[invalid-explicit-return]
+        return await query.values_list("name", flat=True)
 
     @staticmethod
     def _clean_specialty_name(*, name: str, existing_names: list[str]) -> str:
@@ -2336,7 +2336,7 @@ class CharacterTraitService:
         async with in_transaction():
             # Lock the owners before reading what to sweep: every trait and specialty write
             # takes the character lock first, so the read below sees committed values
-            owner_ids: list[UUID] = await query.values_list(  # ty:ignore[invalid-assignment]
+            owner_ids: list[UUID] = await query.values_list(
                 "character_trait__character_id", flat=True
             )
             await Character.lock_rows(set(owner_ids), is_archived=False)
