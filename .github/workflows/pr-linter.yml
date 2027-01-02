@@ -2,7 +2,7 @@
 name: Pull Request Linter
 
 on:
-    pull_request_target:
+    pull_request:
         types:
             - opened
             - edited
@@ -21,7 +21,6 @@ jobs:
     lint:
         permissions:
             pull-requests: read
-            statuses: write
         runs-on: ubuntu-latest
 
         steps:
@@ -29,7 +28,6 @@ jobs:
               uses: amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5 # v6.1.5
               with:
                   validateSingleCommit: true
-                  wip: true
                   types: |
                       fix
                       feat
