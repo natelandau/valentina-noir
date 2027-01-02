@@ -47,7 +47,7 @@ class AvatarService:
             if not await user.lock_for_update(is_archived=False):
                 raise NotFoundError(detail="User not found")
             previous_asset_id = user.avatar_asset_id
-            user.avatar_url = avatar_url  # ty:ignore[invalid-assignment]
+            user.avatar_url = avatar_url
             user.avatar_asset_id = avatar_asset_id
             await user.save(update_fields=["avatar_url", "avatar_asset_id"])
             await self._archive_asset(previous_asset_id)

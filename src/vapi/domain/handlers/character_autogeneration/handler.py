@@ -454,7 +454,7 @@ class CharacterAutogenerationHandler:
 
         mean, distribution = distributions[self.experience_level]
         values = [
-            adjust_trait_value_based_on_level(self.experience_level, x)
+            adjust_trait_value_based_on_level(self.experience_level, int(x))
             for x in _rng.normal(mean, distribution, len(disciplines_to_set)).astype(int32)
         ]
         for discipline, value in zip(disciplines_to_set, values, strict=True):

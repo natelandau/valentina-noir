@@ -56,6 +56,9 @@ PY_GATE_PATHS = (*PY_SRC_LIST, "pyproject.toml", "uv.lock", ".python-version", "
 TEST_GATE_PATHS = (*PY_GATE_PATHS, "compose.yml")
 # Git-ignored, so writing the report does not change the content the gate keys on
 TEST_JUNIT_REPORT = PROJECT_ROOT / ".cache" / "junit" / "test.xml"
+UV_IMAGE_PATTERN = re.compile(
+    r"(?P<name>ghcr\.io/astral-sh/uv:)\d+\.\d+\.\d+(?P<variant>[\w.-]*)@sha256:[0-9a-f]{64}"
+)
 # Holds only disposable output; the rest of .dev/ (keys, generated secrets) must survive cleaning
 DEV_DIRECTORIES = [PROJECT_ROOT / ".dev" / "logs"]
 # Directories never descended into when cleaning, so a sweep skips the virtualenv, git internals,
@@ -197,26 +200,63 @@ def generate_api_key(ctx: Context) -> None:  # noqa: ARG001
     console.print(new_api_key(), soft_wrap=True, highlight=False)
 
 
-@duty()
-def update_dockerfile(ctx: Context) -> None:
-    """Pin the Dockerfile's uv image to the locally installed uv version."""
-    dockerfile = PROJECT_ROOT / "Dockerfile"
+def pin_uv_image(dockerfile_content: str, version: str, digest: str) -> str:
+    """Point a Dockerfile's uv image at a version and the digest of that version.
+
+    Docker ignores the tag when a digest is present, so the two must move together.
+
+    Args:
+        dockerfile_content: The text of the Dockerfile.
+        version: The uv version to pin.
+        digest: The `sha256:` digest of that version's image.
+    """
+    return UV_IMAGE_PATTERN.sub(rf"\g<name>{version}\g<variant>@{digest}", dockerfile_content)
+
+
+@duty(capture=CI)
+def pin_uv(ctx: Context) -> None:
+    """Pin the Dockerfile's uv image and the CI uv version to the locally installed uv."""
     version_output = ctx.run(["uv", "--version"], title="uv version", capture=True)
     match = re.search(r"(\d+\.\d+\.\d+)", version_output)
     if match is None:
         msg = f"Could not parse uv version from output: {version_output!r}"
         raise RuntimeError(msg)
     version = match.group(1)
+
+    dockerfile = PROJECT_ROOT / "Dockerfile"
     dockerfile_content = dockerfile.read_text(encoding="utf-8")
-    if not re.search(rf"uv:{re.escape(version)}\b", dockerfile_content):
-        dockerfile_content = re.sub(r"uv:\d+\.\d+\.\d+", f"uv:{version}", dockerfile_content)
-        dockerfile.write_text(dockerfile_content, encoding="utf-8")
-        console.print(
-            f"[green]✓[/green] [bold]Dockerfile updated with uv version: {version}[/bold]"
-        )
+    image = UV_IMAGE_PATTERN.search(dockerfile_content)
+    if image is None:
+        msg = f"Expected a uv image matching {UV_IMAGE_PATTERN.pattern!r} in {dockerfile}"
+        raise RuntimeError(msg)
+    image_reference = f"{image['name']}{version}{image['variant']}"
+    digest = ctx.run(
+        [
+            *("docker", "buildx", "imagetools", "inspect", image_reference),
+            *("--format", "{{.Manifest.Digest}}"),
+        ],
+        title="uv image digest",
+        capture=True,
+    ).strip()
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+        msg = f"Expected a sha256 digest for {image_reference}, got: {digest!r}"
+        raise RuntimeError(msg)
+    dockerfile.write_text(pin_uv_image(dockerfile_content, version, digest), encoding="utf-8")
+
+    setup_action = PROJECT_ROOT / ".github" / "actions" / "setup_python_env" / "action.yml"
+    action_content, count = re.subn(
+        r'(?m)^(\s+version: )"\d+\.\d+\.\d+"$',
+        rf'\g<1>"{version}"',
+        setup_action.read_text(encoding="utf-8"),
+    )
+    if count == 0:
+        msg = f"Expected a quoted uv version in {setup_action}"
+        raise RuntimeError(msg)
+    setup_action.write_text(action_content, encoding="utf-8")
+    console.print(f"[green]✓[/green] [bold]Dockerfile and CI pinned to uv {version}[/bold]")
 
 
-@duty(capture=CI, post=[update_dockerfile])
+@duty(capture=CI, post=[pin_uv])
 def update(ctx: Context) -> None:
     """Upgrade dependencies and prek hooks."""
     ctx.run(["uv", "lock", "--upgrade"], title="update uv lock")

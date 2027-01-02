@@ -369,7 +369,7 @@ We use [Duty](https://pawamoy.github.io/duty/) as the task runner. These tasks d
 | `uv run duty format`       | Check the code format with ruff                                              |
 | `uv run duty check`        | Run `lint` and `test`, the same checks as the pre-push hook                  |
 | `uv run duty docs`         | Serve the documentation site at `http://localhost:8100` with live reload     |
-| `uv run duty update`       | Upgrade the dependencies and the prek hooks                                  |
+| `uv run duty update`       | Upgrade the dependencies, the prek hooks, and the pinned uv version          |
 | `uv run duty clean`        | Remove build artifacts, coverage reports, caches, and development logs       |
 
 ### Skipped checks
@@ -447,7 +447,7 @@ The dependencies do not match the lockfile, for example after you pull commits t
 
 ### You want newer versions of the dependencies
 
-`uv sync` installs the exact versions in `uv.lock`. To upgrade the locked versions, run `uv run duty update`, then commit the change to `uv.lock`.
+`uv sync` installs the exact versions in `uv.lock`. To upgrade the locked versions, run `uv run duty update` with Docker running, then commit the files it changes.
 
 ### The prek hooks did not run on commit or push
 

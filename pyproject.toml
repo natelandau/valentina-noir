@@ -2,22 +2,22 @@
     authors = [{ name = "Nate Landau", email = "github@natelandau.com" }]
     dependencies = [
         "asyncio>=4.0.0,<5.0.0",
-        "boto3>=1.44.5,<2.0.0",
-        "litestar-granian>=0.17.0",
-        "litestar-saq>=0.8.0",
+        "boto3>=1.45.11,<2.0.0",
+        "litestar-granian>=0.19.1",
+        "litestar-saq>=0.9.1",
         "litestar[jinja,jwt,redis]>=2.25.0,<3.0.0",
-        "msgspec[toml]>=0.22.0",
-        "numpy>=2.5.5,<3.0.0",
-        "passlib[argon2]>=1.7.4,<2.0.0",
+        "msgspec[toml]>=0.23.0",
+        "numpy>=2.6.0,<3.0.0",
+        "passlib[argon2]>=1.10.0,<2.0.0",
         "pillow>=13.0.0,<14.0.0",
-        "pydantic-settings>=2.16.3,<3.0.0",
-        "pydantic[email]>=2.14.3,<3.0.0",
+        "pydantic-settings>=2.17.0,<3.0.0",
+        "pydantic[email]>=2.14.4,<3.0.0",
         "pyjwt[crypto]>=2.15.1",
         "python-json-logger>=4.2.0",
         "rich>=15.0.0",
         "titlecase>=2.4.1,<3.0.0",
-        "tortoise-orm[asyncpg]>=1.1.9,<2.0.0",
-        "uuid-utils>=1.2.0",
+        "tortoise-orm[asyncpg]>=1.2.0,<2.0.0",
+        "uuid-utils>=1.3.0",
     ]
     description = "Valentina Noir is a comprehensive API for managing World of Darkness tabletop role-playing games."
     license = { file = "LICENSE" }
@@ -31,33 +31,33 @@
 
 [build-system]
     build-backend = "uv_build"
-    requires      = ["uv_build>=0.13.0,<0.14"]
+    requires      = ["uv_build>=0.14.0,<0.15"]
 
 [dependency-groups]
     dev = [
-        "commitizen>=4.19.3",
-        "coverage>=7.17.3",
-        "debugpy>=1.8.22",
-        "duty>=1.10.1",
-        "faker>=40.54.0",
-        "gate-cache>=0.11.0",
-        "prek>=0.5.11",
+        "commitizen>=4.21.3",
+        "coverage>=7.18.1",
+        "debugpy>=1.8.23",
+        "duty>=1.11.0",
+        "faker>=40.83.0",
+        "gate-cache>=0.13.0",
+        "prek>=0.6.2",
         "pytest-clarity>=1.0.1",
         "pytest-cov>=7.1.0",
         "pytest-devtools>=1.3.0",
-        "pytest-env>=1.8.6",
+        "pytest-env>=1.11.2",
         "pytest-mock>=3.17.0",
         "pytest-repeat>=0.9.4",
         "pytest-sugar>=1.1.1",
-        "pytest-xdist>=3.8.0",
+        "pytest-xdist>=3.9.0",
         "pytest>=9.2.0",
-        "ruff>=0.17.5",
-        "shellcheck-py>=0.11.0.1",
-        "ty>=0.0.105",
-        "typos>=1.52.2",
+        "ruff>=0.17.8",
+        "shellcheck-py>=0.12.0.1",
+        "ty>=1.5.0",
+        "typos>=1.54.0",
         "yamllint>=1.38.0",
     ]
-    docs = ["zensical>=0.1.2"]
+    docs = ["zensical>=0.1.8"]
 
 [tool.commitizen]
     bump_message               = "bump(release): v$current_version → v$new_version"
